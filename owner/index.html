@@ -602,6 +602,14 @@ var RGJ = (function () {
   /* Silver product total before GST: silver value + making, through the same billArgs/calc path as a silver bill.
      Uses the product's weight (grams), the typed silver rate (per 1 kg) and the making per gram from settings.
      Returns null (show nothing) for non-silver products, or when weight or silver rate is missing. */
+  /* Silver item rate shown under the item: weight x making per gram (e.g. 10 g x 350 = 3500). */
+  function silverItemRate(p, s) {
+    if (!p || p.metal !== 'silver') return null;
+    var g = num(p.weight);
+    if (!(g > 0)) return null;
+    var perg = defaultMaking('silver', s).perg;
+    return { amount: Math.round(g * num(perg)), grams: g, perg: num(perg) };
+  }
   function silverTotal(p, silverRate, s) {
     if (!p || p.metal !== 'silver') return null;
     var g = num(p.weight), r = num(silverRate);
@@ -1155,7 +1163,7 @@ var RGJ = (function () {
     prettyDate: prettyDate, stamp: stamp, cleanMobile: cleanMobile, waNumber: waNumber, photoSrc: photoSrc,
     vName: vName, vReq: vReq, vMobile: vMobile, vEmail: vEmail, vPin: vPin, vPos: vPos, vDate: vDate, vDeliveryDate: vDeliveryDate,
     vPassword: vPassword, vBill: vBill, vOrder: vOrder, vRequest: vRequest, hasErrors: hasErrors,
-    calc: calc, billTotals: billTotals, billArgs: billArgs, defaultMaking: defaultMaking, makingNote: makingNote, silverTotal: silverTotal,
+    calc: calc, billTotals: billTotals, billArgs: billArgs, defaultMaking: defaultMaking, makingNote: makingNote, silverTotal: silverTotal, silverItemRate: silverItemRate,
     invoiceDoc: invoiceDoc, applyPayment: applyPayment, invoiceView: invoiceView, filterInvoices: filterInvoices,
     summarize: summarize, Data: Data, rateUrls: rateUrls, ownerPin: ownerPin, settings: settings,
     register: register, login: login, hashPw: hashPw, findCustomer: findCustomer, publicUser: publicUser,
@@ -1876,10 +1884,8 @@ var CLOUD = (function () {
       '<p class="small">' + e(R.METALS[p.metal] || p.metal) + ' &middot; ' + e(p.category) + (p.weight ? ' &middot; ' + e(p.weight) + ' g' : '') + '</p>' +
       '<p class="small">Purity: ' + e(p.metal === 'silver' ? '925' : ((p.purities || []).join(', ') || '-')) + (p.sizes ? ' &middot; Size: ' + e(p.sizes) : '') + '</p>' +
       (function () {
-        var tot = R.silverTotal(p, R.rates().silver, R.settings());
-        var sr = Number(R.rates().silver) || 0;
-        return (tot != null ? '<p class="small"><b>Total: ' + R.rs(tot) + '</b> (GST alag)</p>' : '') +
-          (p.metal === 'silver' && sr > 0 ? '<p class="small">Silver rate: ' + R.rs(sr) + ' per kg</p>' : '');
+        var ir = R.silverItemRate(p, R.settings());
+        return ir ? '<p class="small"><b>Rate: ' + R.rs(ir.amount) + '</b> (' + e(ir.grams) + ' g x ' + R.rs(ir.perg) + ' per gram)</p>' : '';
       })() +
       '<div class="chips"><button class="chip" data-act="ptog" data-id="' + e(p.id) + '" data-k="available" aria-pressed="' + on('available') + '">Available</button>' +
       '<button class="chip" data-act="ptog" data-id="' + e(p.id) + '" data-k="shown" aria-pressed="' + on('shown') + '">Customer ko dikhayein</button></div>' +
