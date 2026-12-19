@@ -93,6 +93,9 @@ main { max-width: 1200px; margin: 0 auto; padding: 1rem 1rem 3rem; min-width: 0;
 .prod-body { padding: .7rem .75rem .8rem; display: grid; gap: .2rem; min-width: 0; }
 .prod-body h3 { font-size: 1.1rem; margin: 0; }
 .prod-meta { font-size: .85rem; color: var(--muted); }
+.sil-info { display: grid; gap: .15rem; }
+.sil-total { margin-top: .25rem; color: var(--ink); font-size: .95rem; }
+.sil-total small { font-size: .78rem; }
 .ptag { display: inline-block; font-size: .75rem; color: var(--gold-lo); border: 1px solid var(--gold); border-radius: 999px; padding: .05rem .5rem; margin-right: .25rem; }
 .ptag.solid { background: var(--black); color: var(--gold-hi); border-color: var(--black); }
 .ph { font-size: .75rem; color: var(--warn); }
@@ -426,7 +429,7 @@ var RGJ = (function () {
   /* Every saved invoice prints as two copies: the owner keeps one, the customer gets one. Same data, different label. */
   function copyLabel(copy) { return copy === 'owner' ? 'OWNER COPY' : 'CUSTOMER COPY'; }
   var NOTE_LINE = 'KOI BHI PROBLEM HO TO HUMSE CONTACT KAREIN — Call / WhatsApp: 7357313596 — Email: yugsoniso123@gmail.com';
-  var DEFAULTS = { ownerPin: '1234', goldUrl: SHOP.rateUrl, silverUrl: SHOP.rateUrl, gstPct: 0, goldMakingPct: 8, purity: { '24K': 99.9, '22K': 92, '20K': 84, '18K': 75.0 }, gold995: 100, silverMakingPerG: 400 };
+  var DEFAULTS = { ownerPin: '1234', goldUrl: SHOP.rateUrl, silverUrl: SHOP.rateUrl, gstPct: 0, goldMakingPct: 8, purity: { '24K': 99.9, '22K': 92, '20K': 84, '18K': 75.0 }, gold995: 100, silverMakingPerG: 300 };
   var MIN_DAYS = 4;
   var CATEGORIES = ['Rings', 'Chains', 'Necklaces', 'Earrings', 'Bracelets', 'Bangles', 'Other'];
   var METALS = { gold: 'Gold', silver: 'Silver', diamond: 'Diamond', other: 'Other' };
@@ -595,6 +598,22 @@ var RGJ = (function () {
     };
   }
   function billTotals(f) { return calc(billArgs(f)); }
+
+  /* Silver product total before GST: silver value + making, through the same billArgs/calc path as a silver bill.
+     Uses the product's weight (grams), the typed silver rate (per 1 kg) and the making per gram from settings.
+     Returns null (show nothing) for non-silver products, or when weight or silver rate is missing. */
+  function silverTotal(p, silverRate, s) {
+    if (!p || p.metal !== 'silver') return null;
+    var g = num(p.weight), r = num(silverRate);
+    if (!(g > 0) || !(r > 0)) return null;
+    var making = defaultMaking('silver', s);
+    var c = calc(billArgs({
+      type: 'silver', grams: String(g), rateSilverKg: String(r), purity: '925',
+      makingMode: making.mode, makingPct: '', makingPerg: String(making.perg), makingValue: '',
+      gstMode: 'pct', gstPct: '0', gstValue: '', other: '', discount: '', paid: '0'
+    }));
+    return c.base + c.making;
+  }
 
   /* Builds the invoice snapshot. Once saved it is never recalculated. */
   function invoiceDoc(f, no, nowIso) {
@@ -1136,7 +1155,7 @@ var RGJ = (function () {
     prettyDate: prettyDate, stamp: stamp, cleanMobile: cleanMobile, waNumber: waNumber, photoSrc: photoSrc,
     vName: vName, vReq: vReq, vMobile: vMobile, vEmail: vEmail, vPin: vPin, vPos: vPos, vDate: vDate, vDeliveryDate: vDeliveryDate,
     vPassword: vPassword, vBill: vBill, vOrder: vOrder, vRequest: vRequest, hasErrors: hasErrors,
-    calc: calc, billTotals: billTotals, billArgs: billArgs, defaultMaking: defaultMaking, makingNote: makingNote,
+    calc: calc, billTotals: billTotals, billArgs: billArgs, defaultMaking: defaultMaking, makingNote: makingNote, silverTotal: silverTotal,
     invoiceDoc: invoiceDoc, applyPayment: applyPayment, invoiceView: invoiceView, filterInvoices: filterInvoices,
     summarize: summarize, Data: Data, rateUrls: rateUrls, ownerPin: ownerPin, settings: settings,
     register: register, login: login, hashPw: hashPw, findCustomer: findCustomer, publicUser: publicUser,
@@ -1856,6 +1875,10 @@ var CLOUD = (function () {
       '<div class="row between"><h3>' + e(p.name) + '</h3>' + (p.placeholder ? '<span class="pill">Sample</span>' : '') + '</div>' +
       '<p class="small">' + e(R.METALS[p.metal] || p.metal) + ' &middot; ' + e(p.category) + (p.weight ? ' &middot; ' + e(p.weight) + ' g' : '') + '</p>' +
       '<p class="small">Purity: ' + e((p.purities || []).join(', ') || '-') + (p.sizes ? ' &middot; Size: ' + e(p.sizes) : '') + '</p>' +
+      (function () {
+        var tot = R.silverTotal(p, R.rates().silver, R.settings());
+        return tot != null ? '<p class="small"><b>Total: ' + R.rs(tot) + '</b> (aaj ke silver rate se, GST alag)</p>' : '';
+      })() +
       '<div class="chips"><button class="chip" data-act="ptog" data-id="' + e(p.id) + '" data-k="available" aria-pressed="' + on('available') + '">Available</button>' +
       '<button class="chip" data-act="ptog" data-id="' + e(p.id) + '" data-k="shown" aria-pressed="' + on('shown') + '">Customer ko dikhayein</button></div>' +
       '<div class="row between"><button class="btn line small" data-act="pedit" data-id="' + e(p.id) + '">Edit</button>' + del + '</div></article>';
