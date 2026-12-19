@@ -395,12 +395,12 @@ var RGJ = (function () {
   /* Every saved invoice prints as two copies: the owner keeps one, the customer gets one. Same data, different label. */
   function copyLabel(copy) { return copy === 'owner' ? 'OWNER COPY' : 'CUSTOMER COPY'; }
   var NOTE_LINE = 'KOI BHI PROBLEM HO TO HUMSE CONTACT KAREIN — Call / WhatsApp: 7357313596 — Email: yugsoniso123@gmail.com';
-  var DEFAULTS = { ownerPin: '1234', goldUrl: SHOP.rateUrl, silverUrl: SHOP.rateUrl, gstPct: 0, goldMakingPct: 8, purity: { '24K': 99.9, '22K': 92, '20K': 84, '18K': 75.0 }, gold995: 100, silverMakingPerG: 300 };
+  var DEFAULTS = { ownerPin: '1234', goldUrl: SHOP.rateUrl, silverUrl: SHOP.rateUrl, gstPct: 0, goldMakingPct: 8, purity: { '24K': 99.9, '22K': 92, '20K': 84, '18K': 75.0 }, gold995: 100, silverMakingPerG: 350 };
   var MIN_DAYS = 4;
   var CATEGORIES = ['Rings', 'Chains', 'Necklaces', 'Earrings', 'Bracelets', 'Bangles', 'Other'];
   var METALS = { gold: 'Gold', silver: 'Silver', diamond: 'Diamond', other: 'Other' };
   var GOLD_PURITY = ['24K', '22K', '20K', '18K'];
-  var SILVER_PURITY = ['925', '999'];
+  var SILVER_PURITY = ['925'];
   var PAY_METHODS = ['Cash', 'UPI', 'Card', 'Bank transfer', 'Other'];
   var ORDER_STATUS = { new: 'Naya order', accepted: 'Accept hua', rejected: 'Reject hua', making: 'Ban raha hai', ready: 'Ready', delivered: 'Delivered', cancelled: 'Cancel hua' };
   var TRACK = ['new', 'accepted', 'making', 'ready', 'delivered'];
@@ -535,7 +535,7 @@ var RGJ = (function () {
     } else if (f.type === 'silver') {
       set('grams', vPos(f.grams, 'Weight (g)'));
       set('rate', vPos(f.rateSilverKg, 'Silver rate per 1 kg'));
-      set('purity', SILVER_PURITY.indexOf(f.purity) < 0 ? 'Purity chuniye (925 ya 999).' : '');
+      set('purity', SILVER_PURITY.indexOf(f.purity) < 0 ? 'Purity 925 hi hoti hai.' : '');
     } else {
       set('grams', vOptPos(f.grams, 'Weight (g)'));
       set('purity', vReq(f.purity, 'Purity / detail'));
@@ -1402,7 +1402,7 @@ var CLOUD = (function () {
   };
   var TABS = [['home', 'Home'], ['shop', 'Shop'], ['cart', 'Cart'], ['custom', 'Custom'], ['repair', 'Repair'], ['mine', 'Orders'], ['help', 'Help']];
   var METALS = ['Sab', 'Gold', 'Silver', 'Diamond', 'Other'];
-  var PURS = ['Sab', '18K', '20K', '22K', '925', '999'];
+  var PURS = ['Sab', '18K', '20K', '22K', '925'];
   var PILL = { new: 'new', accepted: 'ok', making: 'making', ready: 'ready', delivered: 'ok', rejected: 'bad', cancelled: 'bad', received: 'new', progress: 'making' };
   var busyUntil = 0;
 
@@ -1510,14 +1510,16 @@ var CLOUD = (function () {
       '<p class="small mt"><b>' + BILL_NOTE + '</b></p><div id="grid" class="mt" aria-live="polite"></div></section>';
   }
   /* Silver products: weight, purity 925 and the total before GST at today's silver rate. Gold is unchanged. */
+  function num0(x) { x = Number(x); return isFinite(x) ? x : 0; }
   var BILL_NOTE = 'Silver ya gold, har product ke saath bill diya jayega.';
   function silverInfo(p) {
     var tot = R.silverTotal(p, R.rates().silver, R.settings());
-    var purs = (p.purities || []).join(', ');
+    var rate = num0(R.rates().silver);
     return '<div class="sil-info">' +
       (p.weight ? '<div class="prod-meta">Wazan: ' + e(p.weight) + ' g</div>' : '') +
-      (purs ? '<div class="prod-meta">Purity: ' + e(purs) + '</div>' : '') +
-      (tot != null ? '<div class="sil-total"><b>Total: ' + R.rs(tot) + '</b> <small>(aaj ke silver rate se, GST alag)</small></div>' : '') +
+      '<div class="prod-meta">Purity: 925</div>' +
+      (tot != null ? '<div class="sil-total"><b>Total: ' + R.rs(tot) + '</b> <small>(GST alag)</small></div>' : '') +
+      (rate > 0 ? '<div class="prod-meta">Silver rate: ' + R.rs(rate) + ' per kg</div>' : '') +
       '</div>';
   }
   function prodCard(p) {
