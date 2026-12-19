@@ -899,8 +899,9 @@ var RGJ = (function () {
   }
   function purityOptions(metal) { return metal === 'gold' ? GOLD_PURITY : metal === 'silver' ? SILVER_PURITY : []; }
 
-  /* Customer can cancel only while the owner allows it and before the work starts. */
-  function canCustomerCancel(o) { return !!o.cancelAllowed && (o.status === 'new' || o.status === 'accepted'); }
+  /* Customer can cancel their own order whenever it is still 'new' or 'accepted' (work has not started).
+     The owner's cancelAllowed flag is no longer needed for this. */
+  function canCustomerCancel(o) { return !!o && (o.status === 'new' || o.status === 'accepted'); }
 
   /* ---------- images ---------- */
   function compressFile(file, maxSide) {
@@ -1316,6 +1317,11 @@ var CLOUD = (function () {
     RATE_KEYS.forEach(function (k) { o[k] = RGJ.Data.setting(k, undefined); });
     return o;
   }
+  /* The customer's cancel is the last track entry with by: 'customer' (the owner's own cancel has no such mark). */
+  function byCustomer(x) {
+    var t = x.track || [], last = t[t.length - 1] || {};
+    return last.s === 'cancelled' && last.by === 'customer';
+  }
   function listen(local, colRef, q) {
     var fs = st.mods.fs, db = st.db, first = true;
     var ref = q ? fs.query(colRef, q) : colRef;
@@ -1338,12 +1344,15 @@ var CLOUD = (function () {
       }
       if (st.role === 'owner' && !first && snap.docChanges) {
         snap.docChanges().forEach(function (ch) {
-          if (ch.type === 'added' && !snap.metadata.hasPendingWrites && ch.doc.data().status === 'new') news.push(ch.doc.data());
+          if (snap.metadata.hasPendingWrites) return;
+          var x = ch.doc.data();
+          if (ch.type === 'added' && x.status === 'new') news.push({ x: x, cancel: false });
+          else if (ch.type === 'modified' && local === 'orders' && x.status === 'cancelled' && byCustomer(x)) news.push({ x: x, cancel: true });
         });
       }
       RGJ.Data.apply(local, merged);
       first = false;
-      news.forEach(function (x) { alertNew(local, x); });
+      news.forEach(function (n) { alertNew(local, n.x, n.cancel); });
       changed();
     }, function () { /* permission or network: the local copy stays */ });
     st.unsubs.push(un);
@@ -1371,12 +1380,38 @@ var CLOUD = (function () {
     var o = {}; o[k] = v;
     st.mods.fs.setDoc(st.mods.fs.doc(st.db, 'public', 'rates'), o, { merge: true }).catch(function () {});
   }
+  /* Customer cancels own order. Runs as a transaction: it reads the server copy first, so offline it fails
+     (no write is queued) and the order is cancelled only when the server accepts the change. */
+  function cancelOrder(id, entry, updatedAt) {
+    if (!st.db || !st.mods || st.role !== 'customer' || !st.uid) return Promise.reject(new Error('cloud off'));
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return Promise.reject(new Error('offline'));
+    var fs = st.mods.fs, ref = fs.doc(st.db, COLS.orders, String(id));
+    var work = fs.runTransaction(st.db, function (tx) {
+      return tx.get(ref).then(function (snap) {
+        if (!snap.exists()) throw new Error('order not found');
+        var d = snap.data();
+        if (d.uid !== st.uid) throw new Error('not your order');
+        if (d.status === 'cancelled') return { track: d.track || [], updatedAt: d.updatedAt || updatedAt };
+        if (d.status !== 'new' && d.status !== 'accepted') throw new Error('not cancellable');
+        var track = (d.track || []).concat([entry]);
+        tx.update(ref, { status: 'cancelled', track: track, updatedAt: updatedAt });
+        return { track: track, updatedAt: updatedAt };
+      });
+    });
+    return withTimeout(work, 12000);
+  }
+  function withTimeout(p, ms) {
+    return new Promise(function (resolve, reject) {
+      var t = setTimeout(function () { reject(new Error('timeout')); }, ms);
+      p.then(function (v) { clearTimeout(t); resolve(v); }, function (err) { clearTimeout(t); reject(err); });
+    });
+  }
 
   /* ---------- alerts for the owner ---------- */
   var LABEL = { orders: 'Naya order', requests: 'Naya custom request', repairs: 'Nayi repair' };
-  function alertNew(local, x) {
+  function alertNew(local, x, cancel) {
     st.badge += 1;
-    var text = (LABEL[local] || 'Naya kaam') + (x.no ? ' ' + x.no : '') + (x.customerName || x.name ? ' · ' + (x.customerName || x.name) : '');
+    var text = (cancel ? 'Order cancel hua' : (LABEL[local] || 'Naya kaam')) + (x.no ? ' ' + x.no : '') + (x.customerName || x.name ? ' · ' + (x.customerName || x.name) : '');
     showBanner(text, local);
     beep();
     try {
@@ -1427,6 +1462,7 @@ var CLOUD = (function () {
 
   return {
     start: start, signIn: signIn, signInEmail: signInEmail, signOut: signOutOwner, seen: seen,
+    cancelOrder: cancelOrder, customerOnline: function () { return !!st.db && st.role === 'customer' && !!st.uid; },
     ready: function () { return ready(); },
     status: function () { return st.status; },
     signedIn: function () { return !!st.uid && (st.role !== 'owner' || isOwnerUser()); }
