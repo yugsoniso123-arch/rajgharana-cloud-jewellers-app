@@ -568,6 +568,14 @@ var RGJ = (function () {
   /* Silver product total before GST: silver value + making, through the same billArgs/calc path as a silver bill.
      Uses the product's weight (grams), the typed silver rate (per 1 kg) and the making per gram from settings.
      Returns null (show nothing) for non-silver products, or when weight or silver rate is missing. */
+  /* Silver item rate shown under the item: weight x making per gram (e.g. 10 g x 350 = 3500). */
+  function silverItemRate(p, s) {
+    if (!p || p.metal !== 'silver') return null;
+    var g = num(p.weight);
+    if (!(g > 0)) return null;
+    var perg = defaultMaking('silver', s).perg;
+    return { amount: Math.round(g * num(perg)), grams: g, perg: num(perg) };
+  }
   function silverTotal(p, silverRate, s) {
     if (!p || p.metal !== 'silver') return null;
     var g = num(p.weight), r = num(silverRate);
@@ -1121,7 +1129,7 @@ var RGJ = (function () {
     prettyDate: prettyDate, stamp: stamp, cleanMobile: cleanMobile, waNumber: waNumber, photoSrc: photoSrc,
     vName: vName, vReq: vReq, vMobile: vMobile, vEmail: vEmail, vPin: vPin, vPos: vPos, vDate: vDate, vDeliveryDate: vDeliveryDate,
     vPassword: vPassword, vBill: vBill, vOrder: vOrder, vRequest: vRequest, hasErrors: hasErrors,
-    calc: calc, billTotals: billTotals, billArgs: billArgs, defaultMaking: defaultMaking, makingNote: makingNote, silverTotal: silverTotal,
+    calc: calc, billTotals: billTotals, billArgs: billArgs, defaultMaking: defaultMaking, makingNote: makingNote, silverTotal: silverTotal, silverItemRate: silverItemRate,
     invoiceDoc: invoiceDoc, applyPayment: applyPayment, invoiceView: invoiceView, filterInvoices: filterInvoices,
     summarize: summarize, Data: Data, rateUrls: rateUrls, ownerPin: ownerPin, settings: settings,
     register: register, login: login, hashPw: hashPw, findCustomer: findCustomer, publicUser: publicUser,
@@ -1513,13 +1521,11 @@ var CLOUD = (function () {
   function num0(x) { x = Number(x); return isFinite(x) ? x : 0; }
   var BILL_NOTE = 'Silver ya gold, har product ke saath bill diya jayega.';
   function silverInfo(p) {
-    var tot = R.silverTotal(p, R.rates().silver, R.settings());
-    var rate = num0(R.rates().silver);
+    var ir = R.silverItemRate(p, R.settings());
     return '<div class="sil-info">' +
       (p.weight ? '<div class="prod-meta">Wazan: ' + e(p.weight) + ' g</div>' : '') +
       '<div class="prod-meta">Purity: 925</div>' +
-      (tot != null ? '<div class="sil-total"><b>Total: ' + R.rs(tot) + '</b> <small>(GST alag)</small></div>' : '') +
-      (rate > 0 ? '<div class="prod-meta">Silver rate: ' + R.rs(rate) + ' per kg</div>' : '') +
+      (ir ? '<div class="sil-total"><b>Rate: ' + R.rs(ir.amount) + '</b> <small>(' + e(ir.grams) + ' g x ' + R.rs(ir.perg) + ' per gram)</small></div>' : '') +
       '</div>';
   }
   function prodCard(p) {
