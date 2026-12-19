@@ -1507,9 +1507,10 @@ var CLOUD = (function () {
       '<p class="lb">Metal</p>' + chips(METALS, S.metal, 'metal') +
       '<p class="lb mt">Category</p>' + chips(['Sab'].concat(R.CATEGORIES), S.cat, 'cat') +
       '<p class="lb mt">Purity</p>' + chips(PURS, S.pur, 'pur') +
-      '<div id="grid" class="mt" aria-live="polite"></div></section>';
+      '<p class="small mt"><b>' + BILL_NOTE + '</b></p><div id="grid" class="mt" aria-live="polite"></div></section>';
   }
   /* Silver products: weight, purity 925 and the total before GST at today's silver rate. Gold is unchanged. */
+  var BILL_NOTE = 'Silver ya gold, har product ke saath bill diya jayega.';
   function silverInfo(p) {
     var tot = R.silverTotal(p, R.rates().silver, R.settings());
     var purs = (p.purities || []).join(', ');
@@ -1701,6 +1702,7 @@ var CLOUD = (function () {
             ? '<p class="small">' + e(R.METALS[p.metal] || p.metal) + ' &middot; ' + e(p.category) + '</p>' + silverInfo(p)
             : '<p class="small">' + e(R.METALS[p.metal] || p.metal) + ' &middot; ' + e(p.category) + (p.weight ? ' &middot; ' + e(p.weight) + ' g' : '') + '</p>') +
           (p.description ? '<p>' + e(p.description) + '</p>' : '') +
+          '<p class="small"><b>' + BILL_NOTE + '</b></p>' +
           '<form id="f-add" novalidate class="stack">' +
           (purs.length ? sel('purity', 'Purity', purs, purs[0]) : '') +
           '<label class="fld"><span>Size (optional)</span><input class="in" name="size" type="text" placeholder="Jaise: 12"></label>' +
