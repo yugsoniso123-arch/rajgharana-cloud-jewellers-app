@@ -392,7 +392,7 @@ var RGJ = (function () {
   /* Every saved invoice prints as two copies: the owner keeps one, the customer gets one. Same data, different label. */
   function copyLabel(copy) { return copy === 'owner' ? 'OWNER COPY' : 'CUSTOMER COPY'; }
   var NOTE_LINE = 'KOI BHI PROBLEM HO TO HUMSE CONTACT KAREIN — Call / WhatsApp: 7357313596 — Email: yugsoniso123@gmail.com';
-  var DEFAULTS = { ownerPin: '1234', goldUrl: SHOP.rateUrl, silverUrl: SHOP.rateUrl, gstPct: 0, goldMakingPct: 8, purity: { '24K': 99.9, '22K': 92, '20K': 84, '18K': 75.0 }, gold995: 99.5, silverMakingPerG: 400 };
+  var DEFAULTS = { ownerPin: '1234', goldUrl: SHOP.rateUrl, silverUrl: SHOP.rateUrl, gstPct: 0, goldMakingPct: 8, purity: { '24K': 99.9, '22K': 92, '20K': 84, '18K': 75.0 }, gold995: 100, silverMakingPerG: 400 };
   var MIN_DAYS = 4;
   var CATEGORIES = ['Rings', 'Chains', 'Necklaces', 'Earrings', 'Bracelets', 'Bangles', 'Other'];
   var METALS = { gold: 'Gold', silver: 'Silver', diamond: 'Diamond', other: 'Other' };
@@ -474,10 +474,10 @@ var RGJ = (function () {
   function hasErrors(e) { return Object.keys(e || {}).some(function (k) { return !!e[k]; }); }
 
   /* ---------- billing maths ----------
-     Gold:    base = (rate per 10 g / 10) x grams x (purity% / 99.5)
+     Gold:    base = (rate per 10 g / 10) x grams x (purity% / 100)
      Silver:  base = rate per 1 kg x grams / 1000
      Other:   base = value typed by owner
-     Making:  % of base, or per gram, or a fixed amount
+     Making:  gold % is of the full rate value (84 + 8% = 92), or per gram, or a fixed amount
      GST:     % of (base + making), or a fixed amount; kept apart from making
      Final:   base + making + GST + other - discount (never below 0). */
   function purityPctOf(purity, table) {
@@ -491,7 +491,8 @@ var RGJ = (function () {
       : f.type === 'silver' ? Math.round(num(f.rateSilverKg) * g / 1000)
       : Math.round(num(f.baseManual));
     var m = f.making || {};
-    var making = m.mode === 'pct' ? Math.round(base * num(m.pct) / 100)
+    var full = f.type === 'gold' ? num(f.rateGold10) / 10 * g : base;
+    var making = m.mode === 'pct' ? Math.round(full * num(m.pct) / 100)
       : m.mode === 'perg' ? Math.round(g * num(m.perg))
       : Math.round(num(m.fixed));
     var t = f.gst || {};
@@ -510,7 +511,7 @@ var RGJ = (function () {
     return { mode: 'fixed', pct: 0, perg: 0, fixed: 0 };
   }
   function makingNote(m, type) {
-    if (m.mode === 'pct') return m.pct + '% of base' + (type === 'gold' ? '' : '');
+    if (m.mode === 'pct') return m.pct + (type === 'gold' ? '% of full rate' : '% of base');
     if (m.mode === 'perg') return rs(m.perg) + ' per gram';
     return 'Fixed amount';
   }
